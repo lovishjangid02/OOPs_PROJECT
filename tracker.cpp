@@ -1,7 +1,6 @@
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <limits>
 using namespace std;
 
 class Student
@@ -9,6 +8,7 @@ class Student
 public:
     string id, name;
     float fee, paid;
+
     static int totalStudents;
 
     Student()
@@ -36,6 +36,7 @@ public:
 int Student::totalStudents = 0;
 
 
+
 class Batch
 {
 public:
@@ -60,31 +61,35 @@ public:
     void addStudent(string id, string n, float f)
     {
         if (count >= capacity)
-            throw "Batch is full!";
+            throw "Batch is Full!";
 
         if (f <= 0)
             throw "Invalid Fee!";
+
+        ofstream file("admissions.txt", ios::app);
+
+        if (!file)
+            throw "File could not be opened!";
 
         s[count] = Student(id, n, f);
         count++;
         Student::totalStudents++;
 
-        ofstream file("admissions.txt", ios::app);
+        file << "\n========== ADMISSION ==========\n";
+        file << "Student ID   : " << id << endl;
+        file << "Student Name : " << n << endl;
+        file << "Batch Name   : " << name << endl;
+        file << "Total Fee    : " << f << endl;
+        file << "Paid Fee     : 0" << endl;
+        file << "Pending Fee  : " << f << endl;
+        file << "===============================\n";
 
-file << "========== ADMISSION DETAILS ==========\n";
+        file.close();
 
-file << "Student ID   : " << id << endl;
-file << "Student Name : " << n << endl;
-file << "Batch Name   : " << name << endl;
-file << "Total Fee    : " << f << endl;
-file << "Paid Fee     : 0" << endl;
-file << "Pending Fee  : " << f << endl;
-
-file << "========================================\n\n";
-
-file.close();
+        cout << "\nStudent Added Successfully!\n";
     }
 
+    
     int searchStudent(string id)
     {
         for (int i = 0; i < count; i++)
@@ -96,6 +101,7 @@ file.close();
         return -1;
     }
 
+
     void payFee(string id, float amount)
     {
         int pos = searchStudent(id);
@@ -103,19 +109,23 @@ file.close();
         if (pos == -1)
             throw "Student Not Found!";
 
-        if (amount <= 0)
-            throw "Invalid Payment!";
+        if (amount <= 0 || amount > s[pos].pendingFee())
+            throw "Invalid Payment Amount!";
 
-        if (amount > s[pos].pendingFee())
-            throw "Amount is greater than pending fee!";
+        ofstream file("admissions.txt", ios::app);
+
+        if (!file)
+            throw "File could not be opened!";
 
         s[pos].paid += amount;
 
-        ofstream file("admissions.txt", ios::app);
-        file << "========== PAYMENT DETAILS ==========\n";
-        file << "Student ID   : " << id << endl;
-        file << "Amount Paid  : " << amount << endl;
-        file << "========================================\n\n";
+        file << "\n========== FEE PAYMENT ==========\n";
+        file << "Student ID     : " << id << endl;
+        file << "Payment Amount : " << amount << endl;
+        file << "Total Paid     : " << s[pos].paid << endl;
+        file << "Pending Fee    : " << s[pos].pendingFee() << endl;
+        file << "=================================\n";
+
         file.close();
 
         cout << "\nFee Paid Successfully!\n";
@@ -123,7 +133,7 @@ file.close();
 
     void display()
     {
-        float totalPaid = 0, totalPending = 0;
+        float collected = 0, pending = 0;
 
         cout << "\nBatch Name: " << name;
         cout << "\nCapacity: " << capacity;
@@ -132,17 +142,40 @@ file.close();
         for (int i = 0; i < count; i++)
         {
             cout << "\n\nStudent ID: " << s[i].id;
-            cout << "\nStudent Name: " << s[i].name;
+            cout << "\nName: " << s[i].name;
             cout << "\nTotal Fee: " << s[i].fee;
             cout << "\nPaid Fee: " << s[i].paid;
             cout << "\nPending Fee: " << s[i].pendingFee();
 
-            totalPaid += s[i].paid;
-            totalPending += s[i].pendingFee();
+            collected += s[i].paid;
+            pending += s[i].pendingFee();
         }
 
-        cout << "\n\nTotal Fee Collected: " << totalPaid;
-        cout << "\nTotal Pending Fee: " << totalPending << endl;
+        cout << "\n\nTotal Fee Collected: " << collected;
+        cout << "\nTotal Pending Fee: " << pending << endl;
+    }
+
+    void pendingReport()
+    {
+        int found = 0;
+
+        cout << "\nBatch Name: " << name;
+        cout << "\nPending Fee Students:\n";
+
+        for (int i = 0; i < count; i++)
+        {
+            if (s[i].pendingFee() > 0)
+            {
+                cout << "\nStudent ID: " << s[i].id;
+                cout << "\nStudent Name: " << s[i].name;
+                cout << "\nPending Fee: " << s[i].pendingFee() << endl;
+
+                found++;
+            }
+        }
+
+        if (found == 0)
+            cout << "No Pending Fees!\n";
     }
 };
 
@@ -161,10 +194,10 @@ public:
     void createBatch(string n, int c)
     {
         if (batchCount >= 10)
-            throw "Maximum Batch Limit Reached!";
+            throw "Batch Limit Reached!";
 
         if (c <= 0 || c > 50)
-            throw "Invalid Batch Capacity!";
+            throw "Invalid Capacity!";
 
         b[batchCount] = Batch(n, c);
         batchCount++;
@@ -172,18 +205,19 @@ public:
         cout << "\nBatch Created Successfully!\n";
     }
 
-    void enrollStudent(int batchNo, string id, string n, float fee)
+   
+    void enrollStudent(int no, string id, string n, float fee)
     {
-        if (batchNo < 1 || batchNo > batchCount)
+        if (no < 1 || no > batchCount)
             throw "Invalid Batch Number!";
 
         for (int i = 0; i < batchCount; i++)
         {
             if (b[i].searchStudent(id) != -1)
-                throw "Student ID Already Exists!";
+                throw "Duplicate Student ID!";
         }
 
-        b[batchNo - 1].addStudent(id, n, fee);
+        b[no - 1].addStudent(id, n, fee);
     }
 
     void payment(string id, float amount)
@@ -200,6 +234,7 @@ public:
         throw "Student Not Found!";
     }
 
+    
     void showReport()
     {
         if (batchCount == 0)
@@ -210,11 +245,28 @@ public:
 
         for (int i = 0; i < batchCount; i++)
         {
-            cout << "\n====== BATCH REPORT ======\n";
+            cout << "\n========== BATCH REPORT ==========\n";
             b[i].display();
         }
     }
+
+    void showPendingReport()
+    {
+        if (batchCount == 0)
+        {
+            cout << "\nNo Batch Available!\n";
+            return;
+        }
+
+        cout << "\n========== PENDING FEE REPORT ==========\n";
+
+        for (int i = 0; i < batchCount; i++)
+        {
+            b[i].pendingReport();
+        }
+    }
 };
+
 
 
 int main()
@@ -224,25 +276,17 @@ int main()
 
     do
     {
-        cout << "\n\n===== COACHING INSTITUTE TRACKER =====\n";
+        cout << "\n===== COACHING INSTITUTE TRACKER =====\n";
         cout << "1. Create Batch\n";
         cout << "2. Add Student\n";
         cout << "3. Pay Fee\n";
         cout << "4. Display Batch Report\n";
         cout << "5. Total Enrolments\n";
         cout << "6. Exit\n";
+        cout << "7. Pending Fee Report\n";
 
         cout << "\nEnter Your Choice: ";
-
-        if (!(cin >> choice))
-        {
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "\nInvalid Input!\n";
-            continue;
-        }
-
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cin >> choice;
 
         try
         {
@@ -252,9 +296,9 @@ int main()
                 int capacity;
 
                 cout << "Enter Batch Name: ";
-                getline(cin, name);
+                getline(cin >> ws, name);
 
-                cout << "Enter Batch Capacity: ";
+                cout << "Enter Capacity: ";
                 cin >> capacity;
 
                 obj.createBatch(name, capacity);
@@ -262,25 +306,23 @@ int main()
 
             else if (choice == 2)
             {
-                int batchNo;
+                int no;
                 string id, name;
                 float fee;
 
                 cout << "Enter Batch Number: ";
-                cin >> batchNo;
+                cin >> no;
 
                 cout << "Enter Student ID: ";
                 cin >> id;
 
-                cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
                 cout << "Enter Student Name: ";
-                getline(cin, name);
+                getline(cin >> ws, name);
 
                 cout << "Enter Total Fee: ";
                 cin >> fee;
 
-                obj.enrollStudent(batchNo, id, name, fee);
+                obj.enrollStudent(no, id, name, fee);
             }
 
             else if (choice == 3)
@@ -298,25 +340,20 @@ int main()
             }
 
             else if (choice == 4)
-            {
                 obj.showReport();
-            }
 
             else if (choice == 5)
-            {
-                cout << "\nTotal Students Enrolled: "
+                cout << "\nTotal Students: "
                      << Student::totalStudents << endl;
-            }
 
             else if (choice == 6)
-            {
                 cout << "\nThank You!\n";
-            }
+
+            else if (choice == 7)
+                obj.showPendingReport();
 
             else
-            {
                 cout << "\nInvalid Choice!\n";
-            }
         }
 
         catch (const char* msg)
